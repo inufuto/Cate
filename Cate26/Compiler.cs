@@ -13,6 +13,56 @@ internal class Compiler() : Cate.Compiler(new ByteOperation(), new WordOperation
         base.AddSavingRegister(registers, register);
     }
 
+    public override void SaveRegisters(StreamWriter writer, ISet<Register> registers, Function instruction)
+    {
+        var ordered = SavingRegisters(registers).OrderBy(register => register).ToList();
+        SaveRegisters(writer, ordered.Select(register => (register, (string?)null)), null, 0);
+    }
+
+    public override void SaveRegisters(StreamWriter writer, IEnumerable<Variable> variables, Instruction? instruction, int tabCount)
+    {
+        var registers = DistinctRegisters(variables).OrderBy(pair => pair.Key)
+            .Select(pair => (pair.Key, (string?)("\t; " + string.Join(',', pair.Value.Select(variable => variable.Name)))));
+        SaveRegisters(writer, registers, instruction, tabCount);
+    }
+
+    private static void SaveRegisters(StreamWriter writer, IEnumerable<(Register Register, string? Comment)> registers,
+        Instruction? instruction, int tabCount)
+    {
+        var ordered = registers.ToList();
+        if (ordered.Count == 0) return;
+        Stack.PreserveR0(Stack.Writer(writer, null, tabCount), Stack.MustKeepR0(instruction, true), () => {
+            foreach (var (register, comment) in ordered) {
+                Stack.SaveRegister(Stack.Writer(writer, comment, tabCount), register, false);
+            }
+        });
+    }
+
+    public override void RestoreRegisters(StreamWriter writer, ISet<Register> registers, int byteCount)
+    {
+        var ordered = SavingRegisters(registers).OrderByDescending(register => register).ToList();
+        RestoreRegisters(writer, ordered.Select(register => (register, (string?)null)), null, 0);
+    }
+
+    public override void RestoreRegisters(StreamWriter writer, IEnumerable<Variable> variables, Instruction? instruction, int tabCount)
+    {
+        var registers = DistinctRegisters(variables).OrderByDescending(pair => pair.Key)
+            .Select(pair => (pair.Key, (string?)("\t; " + string.Join(',', pair.Value.Select(variable => variable.Name)))));
+        RestoreRegisters(writer, registers, instruction, tabCount);
+    }
+
+    private static void RestoreRegisters(StreamWriter writer, IEnumerable<(Register Register, string? Comment)> registers,
+        Instruction? instruction, int tabCount)
+    {
+        var ordered = registers.ToList();
+        if (ordered.Count == 0) return;
+        Stack.PreserveR0(Stack.Writer(writer, null, tabCount), Stack.MustKeepR0(instruction, false), () => {
+            foreach (var (register, comment) in ordered) {
+                Stack.RestoreRegister(Stack.Writer(writer, comment, tabCount), register, false);
+            }
+        });
+    }
+
     public override void AllocateRegisters(List<Variable> variables, Function function)
     {
         var usageOrdered = variables.Where(v => v.Register == null && v is { Static: false, Parameter: not { Register: null } })

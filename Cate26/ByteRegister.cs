@@ -362,23 +362,11 @@ internal class ByteRegister(int id, string name) : Cate.ByteRegister(id, name)
 
     public override void Save(StreamWriter writer, string? comment, Instruction? instruction, int tabCount)
     {
-        var write = Stack.Writer(writer, comment, tabCount);
-        if (IsAccumulator) {
-            Stack.UseStack();
-            write(Stack.Push);
-            return;
-        }
-        Stack.Save(write, Stack.MustKeepR0(instruction, true), "\tlodz\t" + Name);
+        Stack.SaveRegister(Stack.Writer(writer, comment, tabCount), this, Stack.MustKeepR0(instruction, true));
     }
 
     public override void Restore(StreamWriter writer, string? comment, Instruction? instruction, int tabCount)
     {
-        var write = Stack.Writer(writer, comment, tabCount);
-        if (IsAccumulator) {
-            Stack.UseStack();
-            write(Stack.Pop);
-            return;
-        }
-        Stack.Restore(write, Stack.MustKeepR0(instruction, false), "\tstrz\t" + Name);
+        Stack.RestoreRegister(Stack.Writer(writer, comment, tabCount), this, Stack.MustKeepR0(instruction, false));
     }
 }

@@ -128,11 +128,11 @@ internal class MemoryByte(int id, string wordName, int offset) : Cate.ByteRegist
 
     public override void Save(StreamWriter writer, string? comment, Instruction? instruction, int tabCount)
     {
-        Stack.Save(Stack.Writer(writer, comment, tabCount), Stack.MustKeepR0(instruction, true), "\tloda,r0\t" + Label);
+        Stack.SaveRegister(Stack.Writer(writer, comment, tabCount), this, Stack.MustKeepR0(instruction, true));
     }
 
     public override void Restore(StreamWriter writer, string? comment, Instruction? instruction, int tabCount)
     {
-        Stack.Restore(Stack.Writer(writer, comment, tabCount), Stack.MustKeepR0(instruction, false), "\tstra,r0\t" + Label);
+        Stack.RestoreRegister(Stack.Writer(writer, comment, tabCount), this, Stack.MustKeepR0(instruction, false));
     }
 }

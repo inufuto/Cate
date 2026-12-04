@@ -43,35 +43,79 @@ internal static class Stack
         };
     }
 
-    public static void Save(Action<string> write, bool keepR0, params string[] loads)
+    public static void PreserveR0(Action<string> write, bool keepR0, Action action)
     {
-        UseStack();
         if (keepR0) {
             Compiler.Instance.AddExternalName("@TempR0");
             write(TemporaryStore);
         }
-        foreach (var load in loads) {
-            write(load);
-            write(Push);
-        }
+        action();
         if (keepR0) {
             write(TemporaryLoad);
         }
     }
 
+    public static void Save(Action<string> write, bool keepR0, params string[] loads)
+    {
+        UseStack();
+        PreserveR0(write, keepR0, () => {
+            foreach (var load in loads) {
+                write(load);
+                write(Push);
+            }
+        });
+    }
+
     public static void Restore(Action<string> write, bool keepR0, params string[] stores)
     {
         UseStack();
-        if (keepR0) {
-            Compiler.Instance.AddExternalName("@TempR0");
-            write(TemporaryStore);
+        PreserveR0(write, keepR0, () => {
+            foreach (var store in stores) {
+                write(Pop);
+                write(store);
+            }
+        });
+    }
+
+    public static void SaveRegister(Action<string> write, Register register, bool keepR0)
+    {
+        switch (register) {
+            case ByteRegister byteRegister when byteRegister.IsAccumulator:
+                UseStack();
+                write(Push);
+                break;
+            case ByteRegister byteRegister:
+                Save(write, keepR0, "\tlodz\t" + byteRegister.Name);
+                break;
+            case MemoryByte memoryByte:
+                Save(write, keepR0, "\tloda,r0\t" + memoryByte.Label);
+                break;
+            case WordRegister wordRegister:
+                Save(write, keepR0, "\tloda,r0\t" + wordRegister.HighByte.Label, "\tloda,r0\t" + wordRegister.LowByte.Label);
+                break;
+            default:
+                throw new NotImplementedException();
         }
-        foreach (var store in stores) {
-            write(Pop);
-            write(store);
-        }
-        if (keepR0) {
-            write(TemporaryLoad);
+    }
+
+    public static void RestoreRegister(Action<string> write, Register register, bool keepR0)
+    {
+        switch (register) {
+            case ByteRegister byteRegister when byteRegister.IsAccumulator:
+                UseStack();
+                write(Pop);
+                break;
+            case ByteRegister byteRegister:
+                Restore(write, keepR0, "\tstrz\t" + byteRegister.Name);
+                break;
+            case MemoryByte memoryByte:
+                Restore(write, keepR0, "\tstra,r0\t" + memoryByte.Label);
+                break;
+            case WordRegister wordRegister:
+                Restore(write, keepR0, "\tstra,r0\t" + wordRegister.LowByte.Label, "\tstra,r0\t" + wordRegister.HighByte.Label);
+                break;
+            default:
+                throw new NotImplementedException();
         }
     }
 
