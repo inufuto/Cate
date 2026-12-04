@@ -677,4 +677,14 @@ public abstract class Instruction
     public bool IsRegisterSource(Register register) => SourceOperands.Any(o => o.Conflicts(register));
 
     public abstract List<Operand> SourceOperands { get; }
+
+    public int? GetRegisterConstant(Register register)
+    {
+        if (registerConstantAssignments.TryGetValue(register, out var assignment)) {
+            if (assignment is { Constant: ConstantInteger integer }) {
+                return integer.IntegerValue;
+            }
+        }
+        return null;
+    }
 }

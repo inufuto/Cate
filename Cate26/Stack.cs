@@ -1,0 +1,98 @@
+namespace Inu.Cate.S2650;
+
+// r3 is the stack pointer. It is an offset from @Stack and is incremented before each store (push)
+// and decremented before each load (pop), so no instruction that disturbs the carry is needed.
+internal static class Stack
+{
+    public const string Push = "\tstra,r0\t@Stack,r3,+";
+    public const string Pop = "\tloda,r0\t@Stack+1,r3,-";
+    private const string TemporaryStore = "\tstra,r0\t@TempR0";
+    private const string TemporaryLoad = "\tloda,r0\t@TempR0";
+
+    public static void UseStack()
+    {
+        Compiler.Instance.AddExternalName("@Stack");
+    }
+
+    // r0 is dead at most places, but it carries parameters at the beginning and the result at the end of a function.
+    public static Function? CurrentFunction { get; set; }
+
+    public static bool MustKeepR0(Instruction? instruction, bool saving)
+    {
+        if (instruction != null) {
+            return instruction is ReturnInstruction || instruction.Address < instruction.Function.Parameters.Count;
+        }
+        var function = CurrentFunction;
+        if (function == null) {
+            return true;
+        }
+        if (saving) {
+            return function.Parameters.Any(parameter => ByteRegister.R0.Equals(parameter.Register));
+        }
+        return Compiler.Instance.ReturnRegister((ParameterizableType)function.Type) is ByteRegister;
+    }
+
+    public static Action<string> Writer(StreamWriter writer, string? comment, int tabCount)
+    {
+        var first = true;
+        return line =>
+        {
+            Instruction.WriteTabs(writer, tabCount);
+            writer.WriteLine(first ? line + comment : line);
+            first = false;
+        };
+    }
+
+    public static void Save(Action<string> write, bool keepR0, params string[] loads)
+    {
+        UseStack();
+        if (keepR0) {
+            Compiler.Instance.AddExternalName("@TempR0");
+            write(TemporaryStore);
+        }
+        foreach (var load in loads) {
+            write(load);
+            write(Push);
+        }
+        if (keepR0) {
+            write(TemporaryLoad);
+        }
+    }
+
+    public static void Restore(Action<string> write, bool keepR0, params string[] stores)
+    {
+        UseStack();
+        if (keepR0) {
+            Compiler.Instance.AddExternalName("@TempR0");
+            write(TemporaryStore);
+        }
+        foreach (var store in stores) {
+            write(Pop);
+            write(store);
+        }
+        if (keepR0) {
+            write(TemporaryLoad);
+        }
+    }
+
+    public static void Save(Instruction instruction, params string[] loads)
+    {
+        var keepR0 = instruction.IsRegisterReserved(ByteRegister.R0);
+        Save(instruction.WriteLine, keepR0, loads);
+        Changed(instruction, keepR0);
+    }
+
+    public static void Restore(Instruction instruction, params string[] stores)
+    {
+        var keepR0 = instruction.IsRegisterReserved(ByteRegister.R0);
+        Restore(instruction.WriteLine, keepR0, stores);
+        Changed(instruction, keepR0);
+    }
+
+    private static void Changed(Instruction instruction, bool keepR0)
+    {
+        if (keepR0) return;
+        instruction.AddChanged(ByteRegister.R0);
+        instruction.RemoveRegisterAssignment(ByteRegister.R0);
+    }
+}
