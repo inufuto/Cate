@@ -39,6 +39,11 @@ internal class Compiler(bool parameterRegister) : Cate.Compiler(new ByteOperatio
         }
     }
 
+    public override void SaveRegisters(StreamWriter writer, ISet<Register> registers, Function instruction)
+    {
+        base.SaveRegisters(writer, registers, instruction);
+    }
+
 
     public override void AllocateRegisters(List<Variable> variables, Function function)
     {

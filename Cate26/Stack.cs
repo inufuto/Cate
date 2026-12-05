@@ -4,8 +4,8 @@ namespace Inu.Cate.S2650;
 // and decremented before each load (pop), so no instruction that disturbs the carry is needed.
 internal static class Stack
 {
-    public const string Push = "\tstra,r0\t@Stack,r3,+";
-    public const string Pop = "\tloda,r0\t@Stack+1,r3,-";
+    public const string Push = "\tstra,r0\t@Stack-1,r3,+";
+    public const string Pop = "\tloda,r0\t@Stack,r3,-";
     private const string TemporaryStore = "\tstra,r0\t@TempR0";
     private const string TemporaryLoad = "\tloda,r0\t@TempR0";
 
