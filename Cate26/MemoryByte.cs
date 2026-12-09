@@ -1,9 +1,9 @@
 namespace Inu.Cate.S2650;
 
 // A byte of a word register. Word registers are pairs of bytes in the zero page, big endian.
-internal class MemoryByte(int id, string wordName, int offset) : Cate.ByteRegister(id, offset == 0 ? wordName : wordName + "+" + offset)
+internal class MemoryByte(int id, string wordName, int offset, Cate.WordRegister owner) : Cate.ByteRegister(id, offset == 0 ? wordName : wordName + "+" + offset)
 {
-    public Cate.WordRegister? Owner { get; set; }
+    public Cate.WordRegister Owner { get; } = owner;
 
     public override Cate.WordRegister? PairRegister => Owner;
 

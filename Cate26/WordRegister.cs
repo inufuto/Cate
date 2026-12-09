@@ -14,10 +14,8 @@ internal class WordRegister : Cate.WordRegister
 
     private WordRegister(int id, string name, int index) : base(id, name)
     {
-        high = new MemoryByte(20 + index * 2, name, 0);
-        low = new MemoryByte(21 + index * 2, name, 1);
-        high.Owner = this;
-        low.Owner = this;
+        high = new MemoryByte(20 + index * 2, name, 0, this);
+        low = new MemoryByte(21 + index * 2, name, 1, this);
     }
 
     public override Cate.ByteRegister Low => low;
