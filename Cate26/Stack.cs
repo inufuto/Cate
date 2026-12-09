@@ -20,7 +20,13 @@ internal static class Stack
     public static bool MustKeepR0(Instruction? instruction, bool saving)
     {
         if (instruction != null) {
-            return instruction is ReturnInstruction || instruction.Address < instruction.Function.Parameters.Count;
+            if (instruction is ReturnInstruction || instruction.Address < instruction.Function.Parameters.Count) {
+                return true;
+            }
+            // Following instructions may rely on the value that r0 is known to hold.
+            return saving
+                ? instruction.PreviousInstructions.Any(previous => previous.IsRegisterAssigned(ByteRegister.R0))
+                : instruction.IsRegisterAssigned(ByteRegister.R0);
         }
         var function = CurrentFunction;
         if (function == null) {
