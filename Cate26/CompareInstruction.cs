@@ -13,6 +13,10 @@ internal class CompareInstruction(Function function, int operatorId, Operand lef
         if (register is Cate.ByteRegister && (NeedsIndex(LeftOperand) || NeedsIndex(RightOperand))) {
             return null;
         }
+        // The index register is loaded for an indexed operand and the restoring afterwards would destroy the condition code.
+        if (register is Cate.ByteRegister && (LeftOperand is IndexedOperand || RightOperand is IndexedOperand) && !IsIndexVariable(variable)) {
+            return null;
+        }
         if (LeftOperand.Type.ByteCount != 1 && IsOrdering && register is Cate.WordRegister) {
             if (register.Equals(WordRegister.W0)) {
                 return LeftOperand is VariableOperand left && left.Variable == variable && !IsRight(variable) ? 1 : null;
@@ -27,6 +31,10 @@ internal class CompareInstruction(Function function, int operatorId, Operand lef
     private bool IsLeft(Variable variable) => LeftOperand is VariableOperand operand && operand.Variable == variable;
 
     private bool IsRight(Variable variable) => RightOperand is VariableOperand operand && operand.Variable == variable;
+
+    private bool IsIndexVariable(Variable variable) =>
+        LeftOperand is IndexedOperand { IndexVariable: var left } && left == variable ||
+        RightOperand is IndexedOperand { IndexVariable: var right } && right == variable;
 
     private static bool NeedsIndex(Operand operand) => operand is IndirectOperand { Offset: not 0 } || operand is IndirectOperand { Type.ByteCount: > 1 };
 

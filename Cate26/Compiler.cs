@@ -187,7 +187,16 @@ internal class Compiler() : Cate.Compiler(new ByteOperation(), new WordOperation
     public override Cate.SubroutineInstruction CreateSubroutineInstruction(Function function,
         Function targetFunction, AssignableOperand? destinationOperand, List<Operand> sourceOperands)
     {
-        return new SubroutineInstruction(function, targetFunction, destinationOperand, sourceOperands);
+        // Loading a parameter register through an index register would disturb the other parameter registers.
+        var operands = sourceOperands.Select(operand => operand is IndexedOperand ? LoadToTemporary(function, operand) : operand).ToList();
+        return new SubroutineInstruction(function, targetFunction, destinationOperand, operands);
+    }
+
+    private Operand LoadToTemporary(Function function, Operand operand)
+    {
+        var variable = function.CreateTemporaryVariable(operand.Type);
+        function.Instructions.Add(CreateLoadInstruction(function, variable.ToAssignableOperand(), operand));
+        return variable.ToOperand();
     }
 
     public override Cate.ReturnInstruction CreateReturnInstruction(Function function, Operand? sourceOperand, Anchor anchor)
@@ -210,6 +219,22 @@ internal class Compiler() : Cate.Compiler(new ByteOperation(), new WordOperation
     protected override LoadInstruction CreateWordLoadInstruction(Function function, AssignableOperand destinationOperand, Operand sourceOperand)
     {
         return new WordLoadInstruction(function, destinationOperand, sourceOperand);
+    }
+
+    protected override LoadInstruction CreateByteLoadInstruction(Function function, AssignableOperand destinationOperand, Operand sourceOperand)
+    {
+        return new ByteLoadInstruction(function, destinationOperand, sourceOperand);
+    }
+
+    public override bool SupportsIndexedOperand => true;
+
+    public override void BuildAssignmentInstructions(Assignment assignment, Function function, AssignableOperand destinationOperand)
+    {
+        if (destinationOperand is IndexedOperand) {
+            BuildAssignmentInstructionsSeparately(assignment, function, destinationOperand);
+            return;
+        }
+        base.BuildAssignmentInstructions(assignment, function, destinationOperand);
     }
 
     public override void WriteBeginningOfFunction(StreamWriter writer, Function function)

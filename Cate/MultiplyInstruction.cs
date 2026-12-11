@@ -50,8 +50,8 @@ public abstract class MultiplyInstruction : Instruction
     public override void ReserveOperandRegisters()
     {
         ReserveOperandRegister(LeftOperand);
-        if (DestinationOperand is IndirectOperand indirectOperand) {
-            ReserveOperandRegister(indirectOperand);
+        if (DestinationOperand is IndirectOperand or IndexedOperand) {
+            ReserveOperandRegister(DestinationOperand);
         }
     }
 

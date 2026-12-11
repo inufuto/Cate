@@ -417,6 +417,7 @@ public abstract class Instruction
         {
             VariableOperand variableOperand => variableOperand.Variable.Register,
             IndirectOperand indirectOperand => indirectOperand.Variable.Register,
+            IndexedOperand indexedOperand => indexedOperand.IndexVariable.Register,
             _ => null
         };
         if (variableRegister == null) return;
@@ -450,6 +451,7 @@ public abstract class Instruction
                 switch (excludedOperand) {
                     case VariableOperand variableOperand when Equals(variableOperand.Variable, reservation.Variable):
                     case IndirectOperand indirectOperand when Equals(indirectOperand.Variable, reservation.Variable):
+                    case IndexedOperand indexedOperand when Equals(indexedOperand.IndexVariable, reservation.Variable):
                         return false;
                     default:
                         return true;
@@ -482,6 +484,7 @@ public abstract class Instruction
             {
                 VariableOperand variableOperand => variableOperand.Variable,
                 IndirectOperand indirectOperand => indirectOperand.Variable,
+                IndexedOperand indexedOperand => indexedOperand.IndexVariable,
                 _ => null
             };
             if (operandVariable == null || !Equals(operandVariable.Register, reservation.Register)) continue;
@@ -501,6 +504,7 @@ public abstract class Instruction
             {
                 VariableOperand variableOperand => variableOperand.Variable,
                 IndirectOperand indirectOperand => indirectOperand.Variable,
+                IndexedOperand indexedOperand => indexedOperand.IndexVariable,
                 _ => null
             };
             if (operandVariable == null || !Equals(register, reservation.Register)) continue;

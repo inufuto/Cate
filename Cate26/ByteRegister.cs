@@ -144,6 +144,58 @@ internal class ByteRegister(int id, string name) : Cate.ByteRegister(id, name)
         instruction.WriteLine($"\tstra,r0\t*{pointer},{index.ByteRegister.Name}");
     }
 
+    // Indexed addressing (fixed address + index register) transfers data only through r0; the index register is r1, r2 or r3.
+    public override void LoadIndexed(Instruction instruction, IndexedOperand operand)
+    {
+        if (!IsAccumulator) {
+            using var accumulator = instruction.ReserveRegister(R0);
+            R0.LoadIndexed(instruction, operand);
+            CopyFrom(instruction, R0);
+            return;
+        }
+        Indexed(instruction, "loda", operand);
+        Changed(instruction);
+    }
+
+    public override void StoreIndexed(Instruction instruction, IndexedOperand operand)
+    {
+        if (!IsAccumulator) {
+            using var accumulator = instruction.ReserveRegister(R0);
+            R0.CopyFrom(instruction, this);
+            R0.StoreIndexed(instruction, operand);
+            return;
+        }
+        Indexed(instruction, "stra", operand);
+    }
+
+    private void Indexed(Instruction instruction, string mnemonic, IndexedOperand operand)
+    {
+        WithIndexRegister(instruction, operand,
+            index => instruction.WriteLine($"\t{mnemonic},{Name}\t{operand.MemoryAddress()},{index.Name}"));
+    }
+
+    private static void WithIndexRegister(Instruction instruction, IndexedOperand operand, Action<Cate.ByteRegister> action)
+    {
+        var variable = operand.IndexVariable;
+        if (instruction.GetVariableRegister(variable, 0, r => r is ByteRegister { IsAccumulator: false }) is Cate.ByteRegister register) {
+            action(register);
+            return;
+        }
+        using var reservation = ByteOperation.ReserveAnyRegister(instruction, IndexRegisters);
+        reservation.ByteRegister.LoadFromMemory(instruction, variable, 0);
+        action(reservation.ByteRegister);
+    }
+
+    private void OperateIndexed(Instruction instruction, string operation, bool change, IndexedOperand operand)
+    {
+        if (!IsAccumulator) {
+            ViaAccumulator(instruction, change, r => r.Operate(instruction, operation, change, operand));
+            return;
+        }
+        WithIndexRegister(instruction, operand,
+            index => Emit(instruction, operation, change, $"\t{Mnemonic(operation)}a,{Name}\t{operand.MemoryAddress()},{index.Name}"));
+    }
+
     private void IndirectFarOffset(Instruction instruction, bool load, string pointer, int offset)
     {
         var candidates = WordOperation.Registers.Where(r => r.Name != pointer).ToList();
@@ -196,6 +248,9 @@ internal class ByteRegister(int id, string name) : Cate.ByteRegister(id, name)
                 return;
             case IndirectOperand indirectOperand:
                 OperateIndirect(instruction, operation, change, indirectOperand);
+                return;
+            case IndexedOperand indexedOperand:
+                OperateIndexed(instruction, operation, change, indexedOperand);
                 return;
         }
         throw new NotImplementedException();
