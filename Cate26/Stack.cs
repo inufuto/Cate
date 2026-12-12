@@ -24,9 +24,13 @@ internal static class Stack
                 return true;
             }
             // Following instructions may rely on the value that r0 is known to hold.
-            return saving
-                ? instruction.PreviousInstructions.Any(previous => previous.IsRegisterAssigned(ByteRegister.R0))
-                : instruction.IsRegisterAssigned(ByteRegister.R0);
+            if (!saving) {
+                return instruction.IsRegisterAssigned(ByteRegister.R0);
+            }
+            // A call destroys r0, so the known value matters only if an argument is loaded from it.
+            return instruction.PreviousInstructions.Any(previous => previous.IsRegisterAssigned(ByteRegister.R0) &&
+                (!instruction.IsCalling() ||
+                 instruction.SourceOperands.Any(operand => previous.MayProvideOperand(ByteRegister.R0, operand))));
         }
         var function = CurrentFunction;
         if (function == null) {

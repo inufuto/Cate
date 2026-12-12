@@ -307,6 +307,25 @@ public abstract class Instruction
             registerCopies.Any(a => Equals(a.Key, register));
     }
 
+    // Whether the value this instruction leaves in the register could be used instead of loading the operand.
+    public bool MayProvideOperand(Register register, Operand operand)
+    {
+        if (registerCopies.ContainsKey(register)) return true;
+        var hasConstant = registerConstantAssignments.ContainsKey(register);
+        var hasVariable = registerVariableAssignments.ContainsKey(register);
+        if (!hasConstant && !hasVariable) return false;
+        switch (operand) {
+            case VariableOperand variableOperand:
+                return hasVariable && Enumerable.Range(0, Math.Max(1, variableOperand.Type.ByteCount))
+                    .Any(i => VariableRegisterMatches(variableOperand.Variable, variableOperand.Offset + i, register));
+            case IntegerOperand integerOperand:
+                return hasConstant && (integerOperand.Type.ByteCount > 1 ||
+                                       (GetRegisterConstant(register) & 0xff) == (integerOperand.IntegerValue & 0xff));
+            default:
+                return true;
+        }
+    }
+
     public bool IsRegisterInVariableRange(Register? register, Variable? excludedVariable)
     {
         if (register == null)
