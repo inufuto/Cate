@@ -289,6 +289,7 @@ public class IndexedOperand : AssignableOperand
         ArrayVariable = arrayVariable;
         Offset = offset;
         IndexVariable = indexVariable;
+        indexVariable.UsedAsIndex = true;
         Type = type;
     }
 

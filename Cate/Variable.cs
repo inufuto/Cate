@@ -22,6 +22,7 @@ public class Variable : NamedValue
     private bool @static;
     public readonly List<Variable> Intersections = new List<Variable>();
     public Function.Parameter? Parameter;
+    public bool UsedAsIndex;
     private Register? register;
     private int? localVariableId;
 
