@@ -89,7 +89,7 @@ internal class Compiler() : Cate.Compiler(new ByteOperation(), new WordOperation
         }
     }
 
-    private static readonly List<Cate.WordRegister> WordCandidates = [WordRegister.W2, WordRegister.W4, WordRegister.W6, WordRegister.W0];
+    private static readonly List<Cate.WordRegister> WordCandidates = [WordRegister.W2, WordRegister.W0];
 
     private static bool CanAllocate(Variable variable, Register register)
     {
@@ -106,7 +106,7 @@ internal class Compiler() : Cate.Compiler(new ByteOperation(), new WordOperation
         return true;
     }
 
-    // Parameters are assigned to registers by their position: r0, r1, r2 for bytes and @W0, @W2, @W4, @W6 for words.
+    // Parameters are assigned to registers by their position: r0, r1, r2 for bytes and @W0, @W2 for words.
     public override Register? ParameterRegister(int index, ParameterizableType type)
     {
         switch (type.ByteCount) {
@@ -123,8 +123,6 @@ internal class Compiler() : Cate.Compiler(new ByteOperation(), new WordOperation
                 {
                     0 => WordRegister.W0,
                     1 => WordRegister.W2,
-                    2 => WordRegister.W4,
-                    3 => WordRegister.W6,
                     _ => null
                 };
             default:

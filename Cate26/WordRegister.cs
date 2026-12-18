@@ -5,9 +5,7 @@ internal class WordRegister : Cate.WordRegister
 {
     public static readonly WordRegister W0 = new(10, "@W0", 0);
     public static readonly WordRegister W2 = new(11, "@W2", 1);
-    public static readonly WordRegister W4 = new(12, "@W4", 2);
-    public static readonly WordRegister W6 = new(13, "@W6", 3);
-    public static readonly List<Cate.WordRegister> Registers = [W0, W2, W4, W6];
+    public static readonly List<Cate.WordRegister> Registers = [W0, W2];
 
     private readonly MemoryByte high;
     private readonly MemoryByte low;
@@ -108,11 +106,35 @@ internal class WordRegister : Cate.WordRegister
         Changed(instruction);
     }
 
+    public override void Exchange(Instruction instruction, Cate.WordRegister register)
+    {
+        var other = (WordRegister)register;
+        using var firstReservation = ByteOperation.ReserveAnyRegister(instruction, ByteRegister.Registers);
+        using var secondReservation = ByteOperation.ReserveAnyRegister(instruction, ByteRegister.Registers);
+        var first = firstReservation.ByteRegister;
+        var second = secondReservation.ByteRegister;
+        foreach (var (mine, theirs) in new[] { (high, other.high), (low, other.low) }) {
+            first.LoadFromMemory(instruction, mine.Label);
+            second.LoadFromMemory(instruction, theirs.Label);
+            first.StoreToMemory(instruction, theirs.Label);
+            second.StoreToMemory(instruction, mine.Label);
+        }
+        Changed(instruction);
+        other.Changed(instruction);
+    }
+
     private static bool IsFar(int offset) => offset is < 0 or > 254;
 
     private void ViaTemporaryPointer(Instruction instruction, Cate.WordRegister pointerRegister, int offset, Action<Cate.WordRegister, int> action)
     {
         var candidates = WordOperation.Registers.Where(r => !Equals(r) && !r.Equals(pointerRegister)).ToList();
+        if (candidates.Count == 0) {
+            // Both word registers are in use, so the pointer itself is adjusted temporarily.
+            pointerRegister.Add(instruction, offset);
+            action(pointerRegister, 0);
+            pointerRegister.Add(instruction, -offset);
+            return;
+        }
         using var reservation = WordOperation.ReserveAnyRegister(instruction, candidates);
         var temporary = reservation.WordRegister;
         temporary.CopyFrom(instruction, pointerRegister);
