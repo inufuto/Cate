@@ -39,10 +39,15 @@ internal class Compiler(bool parameterRegister) : Cate.Compiler(new ByteOperatio
         }
     }
 
+    public override void SaveRegisters(StreamWriter writer, ISet<Register> registers, Function instruction)
+    {
+        base.SaveRegisters(writer, registers, instruction);
+    }
+
 
     public override void AllocateRegisters(List<Variable> variables, Function function)
     {
-        var shortRange = variables.Where(v => v.Register == null && v is { Static: false, Parameter: null, Range: <= 1 }).OrderBy(v => v.Usages.Count).ToList();
+        var shortRange = variables.Where(v => v.Register == null && v is { Static: false, Parameter: null, Range: <= 1, UsedAsIndex: false }).OrderBy(v => v.Usages.Count).ToList();
         foreach (var variable in shortRange.Where(variable => variable.Type.ByteCount == 1 && !Conflict(variable.Intersections, ByteRegister.A) && CanAllocate(variable, ByteRegister.A))) {
             variable.Register = ByteRegister.A;
         }
@@ -205,7 +210,15 @@ internal class Compiler(bool parameterRegister) : Cate.Compiler(new ByteOperatio
         AssignableOperand? destinationOperand,
         List<Operand> sourceOperands)
     {
-        return new SubroutineInstruction(function, targetFunction, destinationOperand, sourceOperands);
+        var operands = sourceOperands.Select(operand => operand is IndexedOperand ? LoadToTemporary(function, operand) : operand).ToList();
+        return new SubroutineInstruction(function, targetFunction, destinationOperand, operands);
+    }
+
+    private Operand LoadToTemporary(Function function, Operand operand)
+    {
+        var variable = function.CreateTemporaryVariable(operand.Type);
+        function.Instructions.Add(CreateLoadInstruction(function, variable.ToAssignableOperand(), operand));
+        return variable.ToOperand();
     }
 
     public override Cate.ReturnInstruction CreateReturnInstruction(Function function, Operand? sourceOperand, Anchor anchor)
@@ -234,6 +247,17 @@ internal class Compiler(bool parameterRegister) : Cate.Compiler(new ByteOperatio
     }
 
     public override bool IsAssignedRegisterPrior() => true;
+
+    public override bool SupportsIndexedOperand => true;
+
+    public override void BuildAssignmentInstructions(Assignment assignment, Function function, AssignableOperand destinationOperand)
+    {
+        if (destinationOperand is IndexedOperand) {
+            BuildAssignmentInstructionsSeparately(assignment, function, destinationOperand);
+            return;
+        }
+        base.BuildAssignmentInstructions(assignment, function, destinationOperand);
+    }
 
 
     public override Operand HighByteOperand(Operand operand)

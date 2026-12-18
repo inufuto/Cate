@@ -114,6 +114,24 @@ internal class ByteZeroPage(int id) : Cate.ByteRegister(id, IdToName(id))
         register.StoreIndirect(instruction, pointerRegister, offset);
     }
 
+    public override void LoadIndexed(Instruction instruction, IndexedOperand operand)
+    {
+        using (ByteOperation.ReserveRegister(instruction, ByteRegister.A)) {
+            ByteRegister.A.LoadIndexed(instruction, operand);
+            ByteRegister.A.StoreToMemory(instruction, Name);
+        }
+        instruction.AddChanged(this);
+        instruction.RemoveRegisterAssignment(this);
+    }
+
+    public override void StoreIndexed(Instruction instruction, IndexedOperand operand)
+    {
+        using (ByteOperation.ReserveRegister(instruction, ByteRegister.A)) {
+            ByteRegister.A.LoadFromMemory(instruction, Name);
+            ByteRegister.A.StoreIndexed(instruction, operand);
+        }
+    }
+
     public override void LoadFromMemory(Instruction instruction, string label)
     {
         using (var reservation = ByteOperation.ReserveAnyRegister(instruction, ByteRegister.Registers)) {

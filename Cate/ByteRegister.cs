@@ -103,10 +103,24 @@ public abstract class ByteRegister(int id, string name) : Register(id, 1, name)
                     instruction.CancelOperandRegister(sourceIndirectOperand);
                     return;
                 }
+            case IndexedOperand indexedOperand:
+                LoadIndexed(instruction, indexedOperand);
+                instruction.AddChanged(this);
+                return;
             case ByteRegisterOperand byteRegisterOperand:
                 byteRegisterOperand.CopyTo(instruction, this);
                 return;
         }
+        throw new NotImplementedException();
+    }
+
+    public virtual void LoadIndexed(Instruction instruction, IndexedOperand operand)
+    {
+        throw new NotImplementedException();
+    }
+
+    public virtual void StoreIndexed(Instruction instruction, IndexedOperand operand)
+    {
         throw new NotImplementedException();
     }
 
@@ -146,6 +160,9 @@ public abstract class ByteRegister(int id, string name) : Register(id, 1, name)
                     StoreIndirect(instruction, pointer, offset);
                     return;
                 }
+            case IndexedOperand destinationIndexedOperand:
+                StoreIndexed(instruction, destinationIndexedOperand);
+                return;
             case ByteRegisterOperand byteRegisterOperand:
                 byteRegisterOperand.CopyFrom(instruction, this);
                 return;
@@ -179,6 +196,7 @@ public abstract class ByteRegister(int id, string name) : Register(id, 1, name)
         {
             VariableOperand variableOperand when Conflicts(variableOperand.Register) => true,
             IndirectOperand indirectOperand when Conflicts(indirectOperand.Variable.Register) => true,
+            IndexedOperand indexedOperand when Conflicts(indexedOperand.IndexVariable.Register) => true,
             _ => false
         };
 }

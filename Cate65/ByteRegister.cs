@@ -13,6 +13,7 @@ internal abstract class ByteRegister(int id, string name) : Cate.ByteRegister(id
     public static readonly ByteRegister Y = new IndexRegister(3, "y");
 
     public static readonly List<Cate.ByteRegister> Registers = [A, X, Y];
+    public static readonly List<Cate.ByteRegister> IndexRegisters = [X, Y];
 
     public static Cate.ByteRegister FromId(int id)
     {
@@ -119,6 +120,66 @@ internal abstract class ByteRegister(int id, string name) : Cate.ByteRegister(id
         }
     }
 
+    // Indexed addressing (fixed address + X or Y) transfers data only through the accumulator.
+    public override void LoadIndexed(Instruction instruction, IndexedOperand operand)
+    {
+        if (!Equals(A)) {
+            using (ByteOperation.ReserveRegister(instruction, A)) {
+                A.LoadIndexed(instruction, operand);
+                CopyFrom(instruction, A);
+            }
+            return;
+        }
+        WithIndexRegister(instruction, operand,
+            index => instruction.WriteLine("\tlda\t" + operand.MemoryAddress() + "," + index.Name));
+        instruction.RemoveRegisterAssignment(this);
+        instruction.ResultFlags |= Instruction.Flag.Z;
+    }
+
+    public override void StoreIndexed(Instruction instruction, IndexedOperand operand)
+    {
+        if (!Equals(A)) {
+            using (ByteOperation.ReserveRegister(instruction, A)) {
+                A.CopyFrom(instruction, this);
+                A.StoreIndexed(instruction, operand);
+            }
+            return;
+        }
+        WithIndexRegister(instruction, operand,
+            index => instruction.WriteLine("\tsta\t" + operand.MemoryAddress() + "," + index.Name));
+    }
+
+    public static void WithIndexRegister(Instruction instruction, IndexedOperand operand, Action<Cate.ByteRegister> action)
+    {
+        var variable = operand.IndexVariable;
+        if (instruction.GetVariableRegister(variable, 0, r => r is IndexRegister) is Cate.ByteRegister register) {
+            action(register);
+            return;
+        }
+        using var reservation = ByteOperation.ReserveAnyRegister(instruction, IndexRegisters);
+        reservation.ByteRegister.Load(instruction, new VariableOperand(variable, variable.Type, 0));
+        action(reservation.ByteRegister);
+    }
+
+    private void OperateIndexed(Instruction instruction, string operation, bool change, IndexedOperand operand)
+    {
+        if (!Equals(A)) {
+            using (ByteOperation.ReserveRegister(instruction, A)) {
+                A.CopyFrom(instruction, this);
+                A.Operate(instruction, operation, change, operand);
+                if (change) {
+                    CopyFrom(instruction, A);
+                }
+            }
+            return;
+        }
+        WithIndexRegister(instruction, operand,
+            index => Operate(instruction, operation, change, operand.MemoryAddress() + "," + index.Name));
+        if (change) {
+            instruction.ResultFlags |= Instruction.Flag.Z;
+        }
+    }
+
     public override void CopyFrom(Instruction instruction, Cate.ByteRegister register)
     {
         if (register.Equals(this)) {
@@ -161,6 +222,10 @@ internal abstract class ByteRegister(int id, string name) : Cate.ByteRegister(id
 
     public override void Operate(Instruction instruction, string operation, bool change, Operand operand)
     {
+        if (operand is IndexedOperand indexedOperand) {
+            OperateIndexed(instruction, operation, change, indexedOperand);
+            return;
+        }
         if (operand is VariableOperand variableOperand) {
             var register = instruction.GetVariableRegister(variableOperand);
             switch (register) {

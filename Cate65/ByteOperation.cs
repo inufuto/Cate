@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection.Emit;
 
 namespace Inu.Cate.Mos6502;
 
@@ -41,6 +40,35 @@ internal class ByteOperation : Cate.ByteOperation
             }
             pointerRegister.Add(instruction, offset);
             offset = 0;
+        }
+    }
+
+    public override void Operate(Instruction instruction, string operation, bool change, Operand operand, int count)
+    {
+        if (operand is not IndexedOperand indexedOperand) {
+            base.Operate(instruction, operation, change, operand, count);
+            return;
+        }
+        using (ReserveRegister(instruction, ByteRegister.A)) {
+            ByteRegister.A.LoadIndexed(instruction, indexedOperand);
+            switch (operation) {
+                case "inc":
+                    for (var i = 0; i < count; ++i) {
+                        ByteRegister.A.Operate(instruction, "clc|adc", true, "#1");
+                    }
+                    break;
+                case "dec":
+                    for (var i = 0; i < count; ++i) {
+                        ByteRegister.A.Operate(instruction, "sec|sbc", true, "#1");
+                    }
+                    break;
+                default:
+                    ByteRegister.A.Operate(instruction, operation, change, count);
+                    break;
+            }
+            if (change) {
+                ByteRegister.A.StoreIndexed(instruction, indexedOperand);
+            }
         }
     }
 

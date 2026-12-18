@@ -23,6 +23,7 @@ public class RegisterReservation : IDisposable
         {
             VariableOperand variableOperand => variableOperand.Variable,
             IndirectOperand indirectOperand => indirectOperand.Variable,
+            IndexedOperand indexedOperand => indexedOperand.IndexVariable,
             _ => Variable
         };
         if (!instruction.IsRegisterReserved(register, operand)) return;

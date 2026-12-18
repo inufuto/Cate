@@ -32,9 +32,9 @@ internal class ByteAddOrSubtractInstruction(
 
     protected virtual bool CanIncrementOrDecrement()
     {
-        if (LeftOperand is IndirectOperand)
+        if (LeftOperand is IndirectOperand or IndexedOperand)
             return false;
-        if (DestinationOperand is IndirectOperand)
+        if (DestinationOperand is IndirectOperand or IndexedOperand)
             return false;
         if (Equals(LeftOperand.Register, ByteRegister.A))
             return false;

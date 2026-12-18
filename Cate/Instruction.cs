@@ -307,6 +307,25 @@ public abstract class Instruction
             registerCopies.Any(a => Equals(a.Key, register));
     }
 
+    // Whether the value this instruction leaves in the register could be used instead of loading the operand.
+    public bool MayProvideOperand(Register register, Operand operand)
+    {
+        if (registerCopies.ContainsKey(register)) return true;
+        var hasConstant = registerConstantAssignments.ContainsKey(register);
+        var hasVariable = registerVariableAssignments.ContainsKey(register);
+        if (!hasConstant && !hasVariable) return false;
+        switch (operand) {
+            case VariableOperand variableOperand:
+                return hasVariable && Enumerable.Range(0, Math.Max(1, variableOperand.Type.ByteCount))
+                    .Any(i => VariableRegisterMatches(variableOperand.Variable, variableOperand.Offset + i, register));
+            case IntegerOperand integerOperand:
+                return hasConstant && (integerOperand.Type.ByteCount > 1 ||
+                                       (GetRegisterConstant(register) & 0xff) == (integerOperand.IntegerValue & 0xff));
+            default:
+                return true;
+        }
+    }
+
     public bool IsRegisterInVariableRange(Register? register, Variable? excludedVariable)
     {
         if (register == null)
@@ -417,6 +436,7 @@ public abstract class Instruction
         {
             VariableOperand variableOperand => variableOperand.Variable.Register,
             IndirectOperand indirectOperand => indirectOperand.Variable.Register,
+            IndexedOperand indexedOperand => indexedOperand.IndexVariable.Register,
             _ => null
         };
         if (variableRegister == null) return;
@@ -450,6 +470,7 @@ public abstract class Instruction
                 switch (excludedOperand) {
                     case VariableOperand variableOperand when Equals(variableOperand.Variable, reservation.Variable):
                     case IndirectOperand indirectOperand when Equals(indirectOperand.Variable, reservation.Variable):
+                    case IndexedOperand indexedOperand when Equals(indexedOperand.IndexVariable, reservation.Variable):
                         return false;
                     default:
                         return true;
@@ -482,6 +503,7 @@ public abstract class Instruction
             {
                 VariableOperand variableOperand => variableOperand.Variable,
                 IndirectOperand indirectOperand => indirectOperand.Variable,
+                IndexedOperand indexedOperand => indexedOperand.IndexVariable,
                 _ => null
             };
             if (operandVariable == null || !Equals(operandVariable.Register, reservation.Register)) continue;
@@ -501,6 +523,7 @@ public abstract class Instruction
             {
                 VariableOperand variableOperand => variableOperand.Variable,
                 IndirectOperand indirectOperand => indirectOperand.Variable,
+                IndexedOperand indexedOperand => indexedOperand.IndexVariable,
                 _ => null
             };
             if (operandVariable == null || !Equals(register, reservation.Register)) continue;
@@ -677,4 +700,14 @@ public abstract class Instruction
     public bool IsRegisterSource(Register register) => SourceOperands.Any(o => o.Conflicts(register));
 
     public abstract List<Operand> SourceOperands { get; }
+
+    public int? GetRegisterConstant(Register register)
+    {
+        if (registerConstantAssignments.TryGetValue(register, out var assignment)) {
+            if (assignment is { Constant: ConstantInteger integer }) {
+                return integer.IntegerValue;
+            }
+        }
+        return null;
+    }
 }

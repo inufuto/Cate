@@ -276,6 +276,78 @@ public class IndirectOperand : AssignableOperand
     }
 }
 
+// A byte of a fixed-address array addressed by an unsigned byte index: array[index].
+public class IndexedOperand : AssignableOperand
+{
+    public readonly Variable ArrayVariable;
+    public readonly int Offset;
+    public readonly Variable IndexVariable;
+    public override Type Type { get; }
+
+    public IndexedOperand(Variable arrayVariable, int offset, Variable indexVariable, Type type)
+    {
+        ArrayVariable = arrayVariable;
+        Offset = offset;
+        IndexVariable = indexVariable;
+        indexVariable.UsedAsIndex = true;
+        Type = type;
+    }
+
+    public string MemoryAddress() => ArrayVariable.MemoryAddress(Offset);
+
+    public override bool Conflicts(Register register)
+    {
+        return IndexVariable.Register != null && IndexVariable.Register.Conflicts(register);
+    }
+
+    public override bool Matches(Register register)
+    {
+        return IndexVariable.Register != null && IndexVariable.Register.Matches(register);
+    }
+
+    public override Operand Cast(ParameterizableType type)
+    {
+        return new IndexedOperand(ArrayVariable, Offset, IndexVariable, type);
+    }
+
+    public override void AddUsage(int address, Variable.Usage usage)
+    {
+        IndexVariable.AddUsage(address, Variable.Usage.Read);
+    }
+
+    public override bool SameStorage(Operand operand)
+    {
+        return operand is IndexedOperand indexedOperand && ArrayVariable.Equals(indexedOperand.ArrayVariable) &&
+               Offset == indexedOperand.Offset && IndexVariable.SameStorage(indexedOperand.IndexVariable);
+    }
+
+    public override bool IsVariable(Variable variable)
+    {
+        return Equals(IndexVariable, variable);
+    }
+
+    public override AssignableOperand ToMember(Type type, int offset)
+    {
+        return new IndexedOperand(ArrayVariable, Offset + offset, IndexVariable, type);
+    }
+
+    public override bool Equals(object? obj)
+    {
+        return obj is IndexedOperand indexedOperand && ArrayVariable.Equals(indexedOperand.ArrayVariable) &&
+               Offset == indexedOperand.Offset && IndexVariable.Equals(indexedOperand.IndexVariable);
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(ArrayVariable, Offset, IndexVariable);
+    }
+
+    public override string ToString()
+    {
+        return ArrayVariable + (Offset != 0 ? "+" + Offset : "") + "[" + IndexVariable + "]";
+    }
+}
+
 public class ByteRegisterOperand : Operand
 {
     public override Type Type { get; }

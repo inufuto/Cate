@@ -30,8 +30,8 @@ public abstract class BinomialInstruction : Instruction
     {
         ReserveOperandRegister(LeftOperand);
         ReserveOperandRegister(RightOperand);
-        if (DestinationOperand is IndirectOperand indirectOperand) {
-            ReserveOperandRegister(indirectOperand);
+        if (DestinationOperand is IndirectOperand or IndexedOperand) {
+            ReserveOperandRegister(DestinationOperand);
         }
     }
 
