@@ -26,8 +26,21 @@ internal class CompareInstruction(
                 return null;
             }
         }
+        if (LeftOperand is IndexedOperand || RightOperand is IndexedOperand) {
+            // Restoring a register after the comparison would destroy the flags that the branch uses.
+            if (register is IndexRegister && !IsIndexVariable(variable)) {
+                return null;
+            }
+            if (Equals(register, ByteRegister.A) && !(LeftOperand is VariableOperand left && left.Variable == variable)) {
+                return null;
+            }
+        }
         return base.RegisterAdaptability(variable, register);
     }
+
+    private bool IsIndexVariable(Variable variable) =>
+        LeftOperand is IndexedOperand { IndexVariable: var left } && left == variable ||
+        RightOperand is IndexedOperand { IndexVariable: var right } && right == variable;
 
 
     protected override void CompareByte()
@@ -44,7 +57,7 @@ internal class CompareInstruction(
                 }
             }
         }
-        var candidates = (RightOperand is IndirectOperand || LeftOperand is IndirectOperand) ? [ByteRegister.A] : ByteRegister.Registers;
+        var candidates = (RightOperand is IndirectOperand or IndexedOperand || LeftOperand is IndirectOperand or IndexedOperand) ? [ByteRegister.A] : ByteRegister.Registers;
         using (var reservation = ByteOperation.ReserveAnyRegister(this, candidates, LeftOperand)) {
             var register = reservation.ByteRegister;
             var variableRegister = LeftOperand is VariableOperand variableOperand ? GetVariableRegister(variableOperand) : null;

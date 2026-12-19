@@ -24,8 +24,8 @@ public abstract class MonomialInstruction : Instruction
     public override void ReserveOperandRegisters()
     {
         ReserveOperandRegister(SourceOperand);
-        if (DestinationOperand is IndirectOperand indirectOperand) {
-            ReserveOperandRegister(indirectOperand);
+        if (DestinationOperand is IndirectOperand or IndexedOperand) {
+            ReserveOperandRegister(DestinationOperand);
         }
     }
 

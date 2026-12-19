@@ -1,9 +1,16 @@
-﻿using Inu.Cate.Mos6502;
+﻿using System.Collections.Generic;
+using System.IO;
+using Inu.Cate.Mos6502;
 
 namespace Inu.Cate.Wdc65c02;
 
 internal class Compiler(bool parameterRegister) : Mos6502.Compiler(parameterRegister)
 {
+    public override void SaveRegisters(StreamWriter writer, ISet<Register> registers, Function instruction)
+    {
+        base.SaveRegisters(writer, registers, instruction);
+    }
+
     public override BinomialInstruction CreateBinomialInstruction(Function function, int operatorId, AssignableOperand destinationOperand,
         Operand leftOperand, Operand rightOperand)
     {
@@ -45,6 +52,7 @@ internal class Compiler(bool parameterRegister) : Mos6502.Compiler(parameterRegi
     public override void ClearByte(Instruction instruction, VariableOperand variableOperand)
     {
         instruction.WriteLine("\tstz\t" + variableOperand.MemoryAddress());
+        instruction.RemoveVariableRegister(variableOperand);
     }
 
     public override void ClearByte(Instruction instruction, string label)

@@ -1201,6 +1201,12 @@ public abstract class Compiler
                     if (indexValue is ConstantInteger constantInteger && value is not ConstantPointer) {
                         value = new Dereference(pointerType.ElementType, value, constantInteger.IntegerValue);
                     }
+                    else if (SupportsIndexedOperand && value is ConstantPointer { Variable: not null } constantPointer &&
+                             pointerType.ElementType is ParameterizableType { ByteCount: 1 } &&
+                             indexValue is not ConstantInteger &&
+                             indexValue.Type is IntegerType { ByteCount: 1, Signed: false }) {
+                        value = new ArrayElement(pointerType.ElementType, constantPointer, indexValue);
+                    }
                     else {
                         var addedPointer = value.BinomialResult(expressionToken.Position, '+', indexValue) ?? throw new MustBeConstantError(expressionToken.Position);
                         value = new Dereference(pointerType.ElementType, addedPointer);
@@ -1635,6 +1641,9 @@ public abstract class Compiler
     }
 
     public virtual bool IsAssignedRegisterPrior() => false;
+
+    // True if the target can access array[index] directly as a fixed address plus an index register.
+    public virtual bool SupportsIndexedOperand => false;
     public abstract Operand LowByteOperand(Operand operand);
     public abstract Operand HighByteOperand(Operand operand);
 
@@ -1746,7 +1755,7 @@ public abstract class Compiler
     protected void BuildAssignmentInstructionsSeparately(Assignment assignment, Function function,
         AssignableOperand destinationOperand)
     {
-        if (assignment.RightValue is FunctionCall && destinationOperand is IndirectOperand) {
+        if (assignment.RightValue is FunctionCall && destinationOperand is IndirectOperand or IndexedOperand) {
             var temporaryVariable = function.CreateTemporaryVariable(assignment.Type);
             var variableOperand = new VariableOperand(temporaryVariable, assignment.Type, 0);
             assignment.RightValue.BuildInstructions(function, variableOperand);
