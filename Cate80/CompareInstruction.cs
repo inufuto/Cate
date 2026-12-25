@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 
 namespace Inu.Cate.Z80;
 
@@ -36,6 +37,19 @@ internal class CompareInstruction(
                 ByteRegister.A.Operate(this, operation, false, RightOperand);
                 goto jump;
             }
+        }
+
+        if (Equals(RightOperand.Register, ByteRegister.A)) {
+            // The right operand is in A; move it to another register before A is overwritten by the left operand
+            var candidates = ByteRegister.Registers.Where(r => !Equals(r, ByteRegister.A)).ToList();
+            using var rightReservation = ByteOperation.ReserveAnyRegister(this, candidates);
+            var rightRegister = rightReservation.ByteRegister;
+            rightRegister.CopyFrom(this, ByteRegister.A);
+            using (ByteOperation.ReserveRegister(this, ByteRegister.A, LeftOperand)) {
+                ByteRegister.A.Load(this, LeftOperand);
+                WriteLine("\t" + operation + rightRegister);
+            }
+            goto jump;
         }
 
         using (var reservation = ByteOperation.ReserveRegister(this, ByteRegister.A, LeftOperand)) {
